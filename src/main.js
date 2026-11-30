@@ -1,6 +1,6 @@
 import { User } from './domain/User.js';
 import { RideBuilder } from './domain/RideBuilder.js';
-import { InMemoryRepositoryFactory } from './storage/RepositoryFactory.js';
+import { LocalStorageRepositoryFactory } from './storage/RepositoryFactory.js';
 import { EmailSender } from './notifications/EmailSender.js';
 import { SmsSenderAdapter } from './notifications/SmsSenderAdapter.js';
 import { ExternalSmsClient } from './notifications/ExternalSmsClient.js';
@@ -11,7 +11,9 @@ import { RideController } from './controllers/RideController.js';
 import { BookingController } from './controllers/BookingController.js';
 import { AppRenderer } from './ui/AppRenderer.js';
 
-const repositoryFactory = new InMemoryRepositoryFactory();
+// The one line that chooses the storage. Swap in InMemoryRepositoryFactory
+// and the app still runs; nothing else in the project changes.
+const repositoryFactory = new LocalStorageRepositoryFactory(window.localStorage);
 const rideRepository = repositoryFactory.createRideRepository();
 const bookingRepository = repositoryFactory.createBookingRepository();
 // Composite: one sender from the services' point of view, two channels in fact.
@@ -39,12 +41,16 @@ function upcomingDeparture(daysAhead, time) {
   return `${year}-${month}-${day}T${time}`;
 }
 
-rideService.postRide(createRideBuilder(arta)
-  .from('Prizren').to('AUK campus').departingAt(upcomingDeparture(1, '08:00'))
-  .seats(2).price(3).withStop('Suharekë'));
-rideService.postRide(createRideBuilder(lir)
-  .from('Peja').to('AUK campus').departingAt(upcomingDeparture(2, '08:30'))
-  .seats(1).price(4).recurring());
+// Seed demo rides only on a first visit. With persistent storage an
+// unguarded seed would add the same rides again on every reload.
+if (rideRepository.findAll().length === 0) {
+  rideService.postRide(createRideBuilder(arta)
+    .from('Prizren').to('AUK campus').departingAt(upcomingDeparture(1, '08:00'))
+    .seats(2).price(3).withStop('Suharekë'));
+  rideService.postRide(createRideBuilder(lir)
+    .from('Peja').to('AUK campus').departingAt(upcomingDeparture(2, '08:30'))
+    .seats(1).price(4).recurring());
+}
 
 const refreshSearch = () => rideController.search(renderer.searchCriteria());
 renderer.onPostRide(details => {
