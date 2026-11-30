@@ -1,6 +1,6 @@
 import { User } from './domain/User.js';
 import { RideBuilder } from './domain/RideBuilder.js';
-import { InMemoryRepositoryFactory } from './storage/InMemoryRepositoryFactory.js';
+import { InMemoryRepositoryFactory } from './storage/RepositoryFactory.js';
 import { EmailSender } from './notifications/EmailSender.js';
 import { RideService } from './services/RideService.js';
 import { BookingService } from './services/BookingService.js';
