@@ -2,6 +2,9 @@ import { User } from './domain/User.js';
 import { RideBuilder } from './domain/RideBuilder.js';
 import { InMemoryRepositoryFactory } from './storage/RepositoryFactory.js';
 import { EmailSender } from './notifications/EmailSender.js';
+import { SmsSenderAdapter } from './notifications/SmsSenderAdapter.js';
+import { ExternalSmsClient } from './notifications/ExternalSmsClient.js';
+import { NotificationGroup } from './notifications/NotificationGroup.js';
 import { RideService } from './services/RideService.js';
 import { BookingService } from './services/BookingService.js';
 import { RideController } from './controllers/RideController.js';
@@ -11,7 +14,10 @@ import { AppRenderer } from './ui/AppRenderer.js';
 const repositoryFactory = new InMemoryRepositoryFactory();
 const rideRepository = repositoryFactory.createRideRepository();
 const bookingRepository = repositoryFactory.createBookingRepository();
-const notificationSender = new EmailSender();
+// Composite: one sender from the services' point of view, two channels in fact.
+const notificationSender = new NotificationGroup()
+  .add(new EmailSender())
+  .add(new SmsSenderAdapter(new ExternalSmsClient()));
 const rideService = new RideService(rideRepository, notificationSender);
 const bookingService = new BookingService(rideRepository, bookingRepository, notificationSender);
 const renderer = new AppRenderer(document);
