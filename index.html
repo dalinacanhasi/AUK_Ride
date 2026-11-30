@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AUK Ride</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>AUK Ride</h1>
+      <p>Campus carpooling for the AUK community.</p>
+      <p class="demo">Demo mode · Posting as Arta and booking as Bora</p>
+    </header>
+
+    <div class="forms">
+      <section aria-labelledby="post-heading">
+        <h2 id="post-heading">Post a ride</h2>
+        <form id="post-ride">
+          <label>Origin <input name="origin" required></label>
+          <label>Destination <input name="destination" required></label>
+          <label class="wide">Departure <input name="departureTime" type="datetime-local" required></label>
+          <label>Seats <input name="seats" type="number" min="1" max="8" required></label>
+          <label>Price per seat (€) <input name="price" type="number" min="0" step="0.01" value="0"></label>
+          <label class="wide">Stops (optional, comma-separated) <input name="stops"></label>
+          <label class="wide checkbox"><input name="recurring" type="checkbox"> Repeat weekly</label>
+          <button class="wide" type="submit">Post ride</button>
+        </form>
+      </section>
+
+      <section aria-labelledby="search-heading">
+        <h2 id="search-heading">Find a ride</h2>
+        <form id="search-rides">
+          <label class="wide">Origin <input name="origin"></label>
+          <label class="wide">Destination <input name="destination"></label>
+          <label class="wide">Departure date <input name="date" type="date"></label>
+          <button class="wide" type="submit">Search rides</button>
+        </form>
+      </section>
+    </div>
+
+    <p id="message" role="status"></p>
+    <section aria-labelledby="results-heading">
+      <h2 id="results-heading">Available rides</h2>
+      <ul id="ride-results"></ul>
+    </section>
+  </main>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

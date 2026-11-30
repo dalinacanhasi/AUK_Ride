@@ -1,0 +1,57 @@
+import { User } from './domain/User.js';
+import { RideBuilder } from './domain/RideBuilder.js';
+import { InMemoryRepositoryFactory } from './storage/InMemoryRepositoryFactory.js';
+import { EmailSender } from './notifications/EmailSender.js';
+import { RideService } from './services/RideService.js';
+import { BookingService } from './services/BookingService.js';
+import { RideController } from './controllers/RideController.js';
+import { BookingController } from './controllers/BookingController.js';
+import { AppRenderer } from './ui/AppRenderer.js';
+
+const repositoryFactory = new InMemoryRepositoryFactory();
+const rideRepository = repositoryFactory.createRideRepository();
+const bookingRepository = repositoryFactory.createBookingRepository();
+const notificationSender = new EmailSender();
+const rideService = new RideService(rideRepository, notificationSender);
+const bookingService = new BookingService(rideRepository, bookingRepository, notificationSender);
+const renderer = new AppRenderer(document);
+const createRideBuilder = driver => new RideBuilder(driver);
+const rideController = new RideController(rideService, renderer, createRideBuilder);
+const bookingController = new BookingController(bookingService, renderer);
+
+const arta = new User('arta', 'Arta', 'arta@example.com', '+38344000001');
+const lir = new User('lir', 'Lir', 'lir@example.com', '+38344000002');
+const bora = new User('bora', 'Bora', 'bora@example.com', '+38344000003');
+
+function upcomingDeparture(daysAhead, time) {
+  const date = new Date();
+  date.setDate(date.getDate() + daysAhead);
+  // Keep the local calendar date used by both form inputs and Ride.matches().
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}T${time}`;
+}
+
+rideService.postRide(createRideBuilder(arta)
+  .from('Prizren').to('AUK campus').departingAt(upcomingDeparture(1, '08:00'))
+  .seats(2).price(3).withStop('Suharekë'));
+rideService.postRide(createRideBuilder(lir)
+  .from('Peja').to('AUK campus').departingAt(upcomingDeparture(2, '08:30'))
+  .seats(1).price(4).recurring());
+
+const refreshSearch = () => rideController.search(renderer.searchCriteria());
+renderer.onPostRide(details => {
+  const result = rideController.postRide(arta, details);
+  if (result.ride) refreshSearch();
+  return result;
+});
+renderer.onSearch(criteria => {
+  renderer.showMessage('');
+  rideController.search(criteria);
+});
+renderer.onBookSeat(rideId => {
+  bookingController.bookSeat(rideId, bora);
+  refreshSearch();
+});
+refreshSearch();
