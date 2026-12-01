@@ -1,0 +1,9 @@
+{
+  "name": "auk-ride",
+  "version": "1.0.0",
+  "description": "AUK Ride - a carpooling platform for the AUK community (SWEN-383 Part 2)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
