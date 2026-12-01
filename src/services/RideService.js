@@ -1,7 +1,17 @@
+import { SortByDepartureTime } from './RideSortStrategy.js';
+
 export class RideService {
-  constructor(rideRepository, notificationSender) {
+  // The Context of the Strategy pattern: it holds one sort order and asks
+  // it to sort. The default is injected like everything else, so a caller
+  // or a test can start from a different one.
+  constructor(rideRepository, notificationSender, sortStrategy = new SortByDepartureTime()) {
     this.rideRepository = rideRepository;
     this.notificationSender = notificationSender;
+    this.sortStrategy = sortStrategy;
+  }
+
+  setSortStrategy(sortStrategy) {
+    this.sortStrategy = sortStrategy;
   }
 
   postRide(builder) {
@@ -11,7 +21,10 @@ export class RideService {
   }
 
   search(origin, destination, date) {
-    return this.rideRepository.findAll().filter(ride => ride.matches(origin, destination, date));
+    const matches = this.rideRepository.findAll()
+      .filter(ride => ride.matches(origin, destination, date));
+    // RideService decides WHAT matches; the strategy decides the ORDER.
+    return this.sortStrategy.sort(matches);
   }
 
   cancelRide(rideId) {

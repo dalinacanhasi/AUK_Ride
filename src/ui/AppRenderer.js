@@ -4,6 +4,7 @@ export class AppRenderer {
     this.postForm = document.getElementById('post-ride');
     this.searchForm = document.getElementById('search-rides');
     this.results = document.getElementById('ride-results');
+    this.sortSelect = document.getElementById('sort-order');
     this.message = document.getElementById('message');
   }
 
@@ -38,6 +39,24 @@ export class AppRenderer {
       destination: fields.get('destination').trim(),
       date: fields.get('date')
     };
+  }
+
+  // The sort orders come from the strategies themselves, so this method
+  // never names one. Adding an order changes no code here.
+  fillSortOrders(strategies) {
+    this.sortSelect.replaceChildren();
+    strategies.forEach((strategy, index) => {
+      const option = this.document.createElement('option');
+      option.value = String(index);
+      option.textContent = strategy.label();
+      this.sortSelect.append(option);
+    });
+  }
+
+  onSortChange(handler) {
+    this.sortSelect.addEventListener('change', () => {
+      handler(Number(this.sortSelect.value));
+    });
   }
 
   onBookSeat(handler) {
