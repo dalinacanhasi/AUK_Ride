@@ -1,0 +1,94 @@
+@startuml
+skinparam classAttributeIconSize 0
+hide empty members
+title AUK Ride - Storage detail: Factory Method and the two backends
+
+package "Creator" {
+  abstract class RepositoryFactory {
+    + {abstract} createRideRepository(): RideRepository
+    + {abstract} createBookingRepository(): BookingRepository
+  }
+  class InMemoryRepositoryFactory <<ConcreteCreator>> {
+    + createRideRepository(): RideRepository
+    + createBookingRepository(): BookingRepository
+  }
+  class LocalStorageRepositoryFactory <<ConcreteCreator>> {
+    - rideRepository: LocalStorageRideRepository
+    + createRideRepository(): RideRepository
+    + createBookingRepository(): BookingRepository
+  }
+}
+
+package "Products" {
+  abstract class RideRepository {
+    + {abstract} save(ride: Ride): void
+    + {abstract} findById(id: String): Ride
+    + {abstract} findAll(): List<Ride>
+  }
+  abstract class BookingRepository {
+    + {abstract} save(booking: Booking): void
+    + {abstract} findById(id: String): Booking
+    + {abstract} findAll(): List<Booking>
+  }
+}
+
+package "ConcreteProducts" {
+  class InMemoryRideRepository {
+    - rides: Map<String, Ride>
+  }
+  class InMemoryBookingRepository {
+    - bookings: Map<String, Booking>
+  }
+  class LocalStorageRideRepository {
+    - storage: WebStorage
+    + readAll(): List<Object>
+    + writeAll(plainRides): void
+  }
+  class LocalStorageBookingRepository {
+    - rideRepository: RideRepository
+  }
+}
+
+class RideSerializer <<module>> {
+  + rideToPlain(ride: Ride): Object
+  + rideFromPlain(data: Object): Ride
+}
+
+class main <<composition root>> {
+  the only file that names a ConcreteCreator
+}
+
+RepositoryFactory <|-- InMemoryRepositoryFactory
+RepositoryFactory <|-- LocalStorageRepositoryFactory
+
+RideRepository <|-- InMemoryRideRepository
+RideRepository <|-- LocalStorageRideRepository
+BookingRepository <|-- InMemoryBookingRepository
+BookingRepository <|-- LocalStorageBookingRepository
+
+InMemoryRepositoryFactory ..> InMemoryRideRepository : creates
+InMemoryRepositoryFactory ..> InMemoryBookingRepository : creates
+LocalStorageRepositoryFactory ..> LocalStorageRideRepository : creates
+LocalStorageRepositoryFactory ..> LocalStorageBookingRepository : creates
+
+LocalStorageRideRepository ..> RideSerializer : uses
+LocalStorageBookingRepository "1" --> "1" RideRepository : reads and writes through
+
+main ..> LocalStorageRepositoryFactory : chooses
+
+note right of LocalStorageBookingRepository
+  A booking is stored inside its ride, matching
+  the composition in Figure A1, so this repository
+  keeps no store of its own. Two separate stores
+  could disagree; one cannot.
+end note
+
+note bottom of RideSerializer
+  A Booking holds its Ride and a Ride holds its
+  Bookings, so JSON.stringify would hit that cycle.
+  The serializer drops the booking -> ride link on
+  save and restores it on load, rebuilding real
+  Ride and Booking objects. It lives in the storage
+  layer, so the domain classes did not change.
+end note
+@enduml

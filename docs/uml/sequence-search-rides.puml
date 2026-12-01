@@ -1,32 +1,50 @@
-@startuml sequence-search-rides 
-title AUK Ride - Passenger Searches for Available Rides
+@startuml
+title AUK Ride - Passenger searches for rides (Information Expert)
 
 actor Passenger
-participant ":SearchView" as UI
+participant ":AppRenderer" as UI
 participant ":RideController" as Ctrl
 participant ":RideService" as Svc
 participant ":RideRepository" as Repo
 participant "ride:Ride" as Ride
+participant ":RideSortStrategy" as Sort
 
 Passenger -> UI : enter origin, destination, date
-UI -> Ctrl : search(origin, destination, date)
+UI -> Ctrl : search(criteria)
 Ctrl -> Svc : search(origin, destination, date)
 Svc -> Repo : findAll()
+note right of Repo
+  Whether this reads a Map or the browser's
+  localStorage is decided only in main.js.
+  The service cannot tell.
+end note
 Repo --> Svc : rides
 
-loop for each ride in rides
-  Svc -> Ride : availableSeats()
-  Ride --> Svc : seats
-  opt route and date match, status OPEN, seats > 0
-    Svc -> Svc : add ride to results
-  end
+loop for each ride
+  Svc -> Ride : matches(origin, destination, date)
+  note right of Ride
+    Information Expert: the ride knows its own
+    route, date, status and free seats, so it
+    answers instead of being interrogated.
+  end note
+  Ride --> Svc : true or false
 end
 
-Svc --> Ctrl : results
-Ctrl --> UI : results
-alt results is not empty
-  UI --> Passenger : list of matching rides
-else no matches
-  UI --> Passenger : "No rides found for this route and date"
+Svc -> Sort : sort(matches)
+note right of Sort
+  Strategy: the service decides WHAT matches,
+  the strategy decides the ORDER. The service
+  never learns which orders exist.
+end note
+Sort --> Svc : ordered rides
+
+Svc --> Ctrl : matching rides, in order
+Ctrl -> Ctrl : map each ride to its label, seats and price
+Ctrl -> UI : showRides(rides)
+
+alt at least one match
+  UI --> Passenger : the list, each row with a "Book seat" button
+else no match
+  UI --> Passenger : "No rides found."
 end
 @enduml

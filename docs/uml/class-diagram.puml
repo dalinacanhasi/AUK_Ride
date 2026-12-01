@@ -1,32 +1,41 @@
 @startuml
 skinparam classAttributeIconSize 0
 hide empty members
-title AUK Ride - Draft Class Diagram (Part 1)
+title AUK Ride - Class Diagram (Part 2, final)
 
-package "Controllers (GRASP)" {
+package "UI" {
+  class AppRenderer {
+    - document
+    + onPostRide(handler): void
+    + onSearch(handler): void
+    + onBookSeat(handler): void
+    + searchCriteria(): SearchCriteria
+    + showRides(rides): void
+    + showMessage(message, isError): void
+  }
+}
+
+package "Controllers (GRASP Controller)" {
   class RideController {
-    + postRide(form): Ride
-    + search(origin, destination, date): List<Ride>
+    + postRide(driver: User, details): Result
+    + search(criteria): void
+    + cancelRide(rideId: String): Result
   }
   class BookingController {
-    + bookSeat(rideId: String, passenger: User): Booking
-    + cancelBooking(bookingId: String): void
+    + bookSeat(rideId: String, passenger: User): Result
+    + cancelBooking(bookingId: String): Result
   }
 }
 
 package "Services" {
-  class AuthService {
-    + register(name, email, password): User
-    + login(email, password): User
-  }
   class RideService {
-    + postRide(driver: User, builder: RideBuilder): Ride
+    + postRide(builder: RideBuilder): Result
     + search(origin, destination, date): List<Ride>
-    + cancelRide(rideId: String): void
+    + cancelRide(rideId: String): Result
   }
   class BookingService {
     + bookSeat(rideId: String, passenger: User): Booking
-    + cancelBooking(bookingId: String): void
+    + cancelBooking(bookingId: String): Booking
   }
 }
 
@@ -37,124 +46,135 @@ package "Domain" {
     - aukEmail: String
     - phone: String
   }
-  class Vehicle {
-    - plate: String
-    - model: String
-    - seats: int
-  }
+
   class Ride {
     - id: String
     - origin: String
     - destination: String
-    - departureTime: DateTime
+    - departureTime: String
     - totalSeats: int
     - pricePerSeat: double
+    - stops: List<String>
+    - recurringWeekly: boolean
     - status: RideStatus
-    + book(passenger: User): Booking
-    + cancel(): void
     + availableSeats(): int
+    + book(passenger: User): Booking
+    + cancelBooking(bookingId: String): boolean
+    + cancel(): void
+    + matches(origin, destination, date): boolean
+    + label(): String
   }
+
   enum RideStatus {
     OPEN
     FULL
     COMPLETED
     CANCELLED
   }
+
   class Booking {
     - id: String
     - status: BookingStatus
     + cancel(): void
+    + isActive(): boolean
   }
+
   enum BookingStatus {
     CONFIRMED
     CANCELLED
   }
-  class Rating {
-    - score: int
-    - comment: String
-  }
-}
 
-package "Builder" {
-  class RideBuilder {
+  class RideBuilder <<Builder>> {
     + from(origin: String): RideBuilder
     + to(destination: String): RideBuilder
-    + departingAt(time: DateTime): RideBuilder
+    + departingAt(time: String): RideBuilder
     + seats(n: int): RideBuilder
     + price(p: double): RideBuilder
     + withStop(place: String): RideBuilder
-    + recurringWeekly(): RideBuilder
-    + build(): Ride
+    + recurring(): RideBuilder
+    + build(): Result
   }
 }
 
-package "Storage (DIP + Factory Method)" {
-  interface RideRepository {
-    + save(ride: Ride): void
-    + findById(id: String): Ride
-    + findAll(): List<Ride>
+package "Strategy" {
+  abstract class RideSortStrategy {
+    + {abstract} sort(rides: List<Ride>): List<Ride>
+    + {abstract} label(): String
   }
-  interface BookingRepository {
-    + save(booking: Booking): void
-    + findById(id: String): Booking
-  }
-  interface RepositoryFactory {
-    + createRideRepository(): RideRepository
-    + createBookingRepository(): BookingRepository
-  }
-  class InMemoryRepositoryFactory
-  class InMemoryRideRepository
-  class InMemoryBookingRepository
+  class SortByDepartureTime
+  class SortByPrice
+  class SortByAvailableSeats
 }
 
-package "Notifications (Adapter)" {
-  interface NotificationSender {
-    + send(to: User, message: String): void
+package "Storage (abstractions only - detail in Figure A4)" {
+  abstract class RideRepository {
+    + {abstract} save(ride: Ride): void
+    + {abstract} findById(id: String): Ride
+    + {abstract} findAll(): List<Ride>
+  }
+  abstract class BookingRepository {
+    + {abstract} save(booking: Booking): void
+    + {abstract} findById(id: String): Booking
+    + {abstract} findAll(): List<Booking>
+  }
+}
+
+package "Notifications (Adapter + Composite)" {
+  abstract class NotificationSender {
+    + {abstract} send(user: User, message: String): void
   }
   class EmailSender
-  class SmsSenderAdapter {
+  class NotificationGroup <<Composite>> {
+    - members: List<NotificationSender>
+    + add(sender: NotificationSender): NotificationGroup
+    + send(user: User, message: String): void
+  }
+  class SmsSenderAdapter <<Adapter>> {
     - client: ExternalSmsClient
-    + send(to: User, message: String): void
+    + send(user: User, message: String): void
   }
   class ExternalSmsClient <<third-party>> {
     + sendText(phoneNumber: String, body: String): boolean
   }
 }
 
-' controllers -> services
+' --- UI and controllers ---
+AppRenderer "1" <-- "1" RideController : draws through >
+AppRenderer "1" <-- "1" BookingController : draws through >
 RideController "1" --> "1" RideService
 BookingController "1" --> "1" BookingService
-RideController ..> RideBuilder : uses
+RideController ..> RideBuilder : builds a ride with
 
-' services -> abstractions
-AuthService ..> User : creates
+' --- services to abstractions (DIP) ---
 RideService "1" --> "1" RideRepository
-RideService ..> RideBuilder : uses
+RideService "1" --> "1" NotificationSender
+RideService "1" --> "1" RideSortStrategy : orders results with
 BookingService "1" --> "1" RideRepository
 BookingService "1" --> "1" BookingRepository
-BookingService "1" --> "1..*" NotificationSender
+BookingService "1" --> "1" NotificationSender
 
-' domain
-User "1" -- "0..1" Vehicle : owns >
+' --- domain ---
 Ride "0..*" --> "1" User : driver
-Ride "1" *-- "0..*" Booking
+Ride "1" *-- "0..*" Booking : owns
 Booking "0..*" --> "1" User : passenger
 Ride --> RideStatus
 Booking --> BookingStatus
-Rating "0..*" --> "1" Ride
-Rating "0..*" --> "1" User : given by
-Rating "0..*" --> "1" User : given to
 RideBuilder ..> Ride : creates
 
-' storage
-RideRepository <|.. InMemoryRideRepository
-BookingRepository <|.. InMemoryBookingRepository
-RepositoryFactory <|.. InMemoryRepositoryFactory
-InMemoryRepositoryFactory ..> InMemoryRideRepository : creates
-InMemoryRepositoryFactory ..> InMemoryBookingRepository : creates
+' --- notifications ---
+RideSortStrategy <|-- SortByDepartureTime
+RideSortStrategy <|-- SortByPrice
+RideSortStrategy <|-- SortByAvailableSeats
 
-' notifications
-NotificationSender <|.. EmailSender
-NotificationSender <|.. SmsSenderAdapter
-SmsSenderAdapter "1" --> "1" ExternalSmsClient
+NotificationSender <|-- EmailSender
+NotificationSender <|-- SmsSenderAdapter
+NotificationSender <|-- NotificationGroup
+NotificationGroup o-- "1..*" NotificationSender : members
+SmsSenderAdapter "1" --> "1" ExternalSmsClient : translates to
+
+note bottom of NotificationGroup
+  Composite: a group of senders that is itself
+  a NotificationSender, so the services still
+  hold one sender and still call send() once.
+end note
 @enduml

@@ -1,45 +1,57 @@
 @startuml
-title AUK Ride - Driver posts a ride
+title AUK Ride - Driver posts a ride (Builder)
 
 actor Driver
-participant ":PostRideView" as UI
+participant ":AppRenderer" as UI
 participant ":RideController" as Ctrl
 participant "builder:RideBuilder" as Builder
 participant ":RideService" as Svc
 participant ":RideRepository" as Repo
 
-Driver -> UI : fill in ride form, click "Post"
-UI -> Ctrl : postRide(form)
+Driver -> UI : fill in the form, click "Post ride"
+UI -> Ctrl : postRide(driver, details)
+
 create Builder
-Ctrl -> Builder : new RideBuilder()
+Ctrl -> Builder : new RideBuilder(driver)
 Ctrl -> Builder : from(origin)
 Ctrl -> Builder : to(destination)
-Ctrl -> Builder : departingAt(time)
-Ctrl -> Builder : seats(n)
-Ctrl -> Builder : price(p)
-opt driver added stops
+Ctrl -> Builder : departingAt(departureTime)
+Ctrl -> Builder : seats(seats)
+Ctrl -> Builder : price(price)
+opt the driver listed stops
   loop for each stop
-    Ctrl -> Builder : withStop(place)
+    Ctrl -> Builder : withStop(stop)
   end
 end
-opt driver chose weekly ride
-  Ctrl -> Builder : recurringWeekly()
+opt the driver ticked "weekly"
+  Ctrl -> Builder : recurring()
 end
-Ctrl -> Svc : postRide(driver, builder)
+note right of Ctrl
+  Each detail is a named step, so seats and
+  price cannot be swapped by accident, and a
+  new option never changes this call.
+end note
+
+Ctrl -> Svc : postRide(builder)
 Svc -> Builder : build()
 
-alt all required details present
+alt every required detail is present
   create participant "ride:Ride" as Ride
-  Builder -> Ride : new Ride(...) (status OPEN)
-  Builder --> Svc : ride
+  Builder -> Ride : new Ride(builder)   (status OPEN)
+  Builder --> Svc : { ride }
   Svc -> Repo : save(ride)
-  Svc --> Ctrl : ride
-  Ctrl --> UI : ride
-  UI --> Driver : "Ride posted"
-else a required detail is missing
-  Builder --> Svc : error "missing required detail"
-  Svc --> Ctrl : error
-  Ctrl --> UI : error
-  UI --> Driver : "Please complete the required fields"
+  Svc --> Ctrl : { ride }
+  Ctrl -> UI : showMessage("Ride posted.")
+  UI --> Driver : confirmation
+else something is missing or invalid
+  Builder --> Svc : { errors }
+  note right of Builder
+    build() is the single place that decides
+    whether a Ride may exist, and it returns
+    every problem at once.
+  end note
+  Svc --> Ctrl : { errors }
+  Ctrl -> UI : showMessage(errors.join(" "), isError)
+  UI --> Driver : all problems, together
 end
 @enduml
