@@ -1,6 +1,8 @@
 // src/storage/RepositoryFactory.js
 import { InMemoryRideRepository } from './InMemoryRideRepository.js';
 import { InMemoryBookingRepository } from './InMemoryBookingRepository.js';
+import { LocalStorageRideRepository } from './LocalStorageRideRepository.js';
+import { LocalStorageBookingRepository } from './LocalStorageBookingRepository.js';
 
 // FACTORY METHOD PATTERN.
 //
@@ -31,5 +33,26 @@ export class InMemoryRepositoryFactory extends RepositoryFactory {
 
   createBookingRepository() {
     return new InMemoryBookingRepository();
+  }
+}
+
+// The second ConcreteCreator: the same two products, kept in the browser's
+// localStorage instead of in memory, so the rides survive a reload.
+//
+// Both repositories must share one ride store, so the factory creates it once
+// and hands it to both. Keeping that decision here is the point of the
+// pattern: no service, and no other file, knows which storage is in use.
+export class LocalStorageRepositoryFactory extends RepositoryFactory {
+  constructor(storage) {
+    super();
+    this.rideRepository = new LocalStorageRideRepository(storage);
+  }
+
+  createRideRepository() {
+    return this.rideRepository;
+  }
+
+  createBookingRepository() {
+    return new LocalStorageBookingRepository(this.rideRepository);
   }
 }
